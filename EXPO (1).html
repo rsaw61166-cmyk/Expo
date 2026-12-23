@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>EXPO</title>
+<meta name="claude:search" content="EXPO is a photo inspector that runs entirely in the browser. Pick a photo and see what it is made of: every pixel with its row and column address, red green blue values and brightness, the binary bits behind each colour, the raw bytes of the file, and a rebuild that redraws the picture pixel by pixel from that code with a match check. Light and dark themes. Similar to a pixel viewer or a hex viewer.">
+<style>
+:root{--bg:#F2F4F1;--panel:#FFFFFF;--ink:#16211D;--mute:#5C6B65;--line:#D5DBD7;--accent:#0B7A6A;--accentbg:#D9EFEA;--onaccent:#FFFFFF;--ok:#0B7A6A;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101714;--panel:#17201C;--ink:#E6EEE9;--mute:#92A39B;--line:#2C3A34;--accent:#4FD1B8;--accentbg:#1E3A33;--onaccent:#08130F;--ok:#4FD1B8;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#101714;--panel:#17201C;--ink:#E6EEE9;--mute:#92A39B;--line:#2C3A34;--accent:#4FD1B8;--accentbg:#1E3A33;--onaccent:#08130F;--ok:#4FD1B8;color-scheme:dark}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Devanagari",sans-serif}
+[hidden]{display:none!important}
+#app{height:100%;display:flex;flex-direction:column}
+#stage{flex:1;min-height:0;display:flex;gap:10px;padding:10px}
+#main{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+#side{width:28%;max-width:200px;min-width:92px;display:flex;flex-direction:column;gap:8px;overflow-y:auto}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px}
+.cap{font-size:12px;color:var(--mute);margin-bottom:6px}
+.pv{position:relative}
+canvas{width:100%;height:auto;display:block;image-rendering:pixelated;border-radius:6px;border:1px solid var(--line)}
+#mark{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border:2px solid var(--accent);border-radius:50%;box-shadow:0 0 0 1px var(--panel);pointer-events:none;display:none}
+#meta{font-size:11px;color:var(--mute);margin-top:6px;word-break:break-word}
+.idle{margin:auto;padding:20px;text-align:center}
+.idle h1{font-size:34px;letter-spacing:.04em;margin:0 0 6px}
+.idle p{margin:4px 0;color:var(--mute)}
+.hd{padding:10px 12px;border-bottom:1px solid var(--line)}
+.hd h2{font-size:15px;margin:0 0 2px}
+.sub{font-size:12px;color:var(--mute);margin:0}
+#detail{font-size:12px;margin-top:6px;line-height:1.55}
+.cols{display:flex;gap:4px;padding:5px 6px;font-size:11px;color:var(--mute);border-bottom:1px solid var(--line);white-space:nowrap;overflow:hidden}
+.vl{flex:1;min-height:0;overflow:auto;position:relative}
+.row{display:flex;align-items:center;gap:4px;height:26px;padding:0 6px;border-bottom:1px solid var(--line);font:11px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:nowrap;cursor:pointer;overflow:hidden;box-sizing:border-box}
+.row.on{background:var(--accentbg)}
+.c1{width:44px}.c2{width:46px}.n{width:23px;text-align:right}.c6{width:32px;text-align:right}
+.bits{letter-spacing:.04em}.num{width:30px;text-align:right;color:var(--mute)}
+.sw{width:10px;height:10px;flex:none;border-radius:3px;border:1px solid var(--line);margin-left:auto}
+.off{width:44px;color:var(--mute)}.sg{color:var(--accent);font-weight:700}.asc{color:var(--mute)}
+.ctl{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}
+.ctl input[type=range]{flex:1;min-width:70px}
+.sm{height:38px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:13px system-ui,sans-serif}
+#bar{display:flex;align-items:center;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);background:var(--panel)}
+.plus{flex:none;width:46px;height:46px;border-radius:50%;border:0;background:var(--accent);color:var(--onaccent);font-size:28px;line-height:1;cursor:pointer}
+#opts{display:flex;gap:6px;overflow-x:auto;padding:2px}
+.opt{flex:none;height:42px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:13px system-ui,sans-serif;cursor:pointer}
+.opt[aria-selected="true"]{background:var(--accent);color:var(--onaccent);border-color:var(--accent)}
+button:focus-visible,.row:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.good{color:var(--ok);font-weight:600}
+.duo{display:flex;gap:8px;padding:8px 10px;align-items:flex-start;border-bottom:1px solid var(--line)}
+.duo figure{margin:0;width:28%}
+.duo figcaption{font-size:11px;color:var(--mute);margin-bottom:4px}
+#live{flex:1;min-width:0;font:11px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;word-break:break-word}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <section id="main" aria-label="Inspector"></section>
+    <aside id="side">
+      <div class="card">
+        <div class="cap">Original</div>
+        <div class="pv"><canvas id="orig" role="img" aria-label="Original photo"></canvas><i id="mark"></i></div>
+        <div id="meta"></div>
+      </div>
+      <div class="card" id="rbCard" hidden>
+        <div class="cap">Rebuilt from code</div>
+        <canvas id="rb" role="img" aria-label="Photo rebuilt from the code"></canvas>
+      </div>
+    </aside>
+  </div>
+  <div id="bar">
+    <button class="plus" id="plus" aria-label="Choose photo from gallery">+</button>
+    <input type="file" id="file" accept="image/*" hidden>
+    <div id="opts" role="tablist" aria-label="Views">
+      <button class="opt" role="tab" aria-selected="false" data-m="pixels">Pixels &amp; addresses</button>
+      <button class="opt" role="tab" aria-selected="false" data-m="binary">Binary 0/1</button>
+      <button class="opt" role="tab" aria-selected="false" data-m="hex">File code</button>
+      <button class="opt" role="tab" aria-selected="false" data-m="rebuild">Rebuild</button>
+    </div>
+  </div>
+</div>
+<script>
+(()=>{
+const $=s=>document.querySelector(s);
+const main=$('#main'),orig=$('#orig'),rb=$('#rb'),mark=$('#mark'),meta=$('#meta');
+const RH=26,CAP=1.5*1024*1024,STEPS=[2,6,20,60,200,600,2000,6000,20000,60000];
+let img=null,mode=null,raf=0;
+const hex2=n=>n.toString(16).padStart(2,'0').toUpperCase();
+const bin=n=>n.toString(2).padStart(8,'0');
+const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const lum=(r,g,b)=>Math.round((0.299*r+0.587*g+0.114*b)/255*100);
+const px=i=>[img.d[i*4],img.d[i*4+1],img.d[i*4+2]];
+const detail=t=>{const e=$('#detail');if(e)e.innerHTML=t};
+const stop=()=>{cancelAnimationFrame(raf);raf=0};
+
+function vlist(host,count,html,onTap){
+  host.innerHTML='';
+  const sp=document.createElement('div');sp.style.cssText='position:relative;height:'+count*RH+'px';
+  const win=document.createElement('div');win.style.cssText='position:absolute;left:0;top:0;min-width:100%';
+  sp.appendChild(win);host.appendChild(sp);
+  let fa=-1,fb=-1;
+  const draw=()=>{
+    const a=Math.max(0,Math.floor(host.scrollTop/RH)-4),b=Math.min(count,Math.ceil((host.scrollTop+host.clientHeight)/RH)+4);
+    if(a===fa&&b===fb)return;fa=a;fb=b;
+    let s='';for(let i=a;i<b;i++)s+=html(i);
+    win.style.transform='translateY('+a*RH+'px)';win.innerHTML=s;
+  };
+  host.onscroll=draw;
+  if(onTap){
+    win.onclick=e=>{const r=e.target.closest('[data-i]');if(r)onTap(+r.dataset.i)};
+    win.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){const r=e.target.closest('[data-i]');if(r){e.preventDefault();onTap(+r.dataset.i)}}};
+  }
+  draw();
+  return{redraw:()=>{fa=-1;draw()},scrollTo:i=>{host.scrollTop=Math.max(0,(i-3)*RH)}};
+}
+function head(title,hint,cols){
+  main.innerHTML='<div class="hd"><h2>'+title+'</h2><p class="sub">'+hint+'</p><div id="detail" aria-live="polite"></div></div>'+(cols?'<div class="cols">'+cols+'</div>':'')+'<div class="vl" id="vl"></div>';
+}
+function idle(){
+  stop();
+  main.innerHTML='<div class="idle"><h1>EXPO</h1><p>Open a photo and see what it is made of.</p><p>Nothing runs until you pick a view below.</p></div>';
+}
+function setMark(i){
+  const x=i%img.w,y=(i/img.w)|0;
+  mark.style.display='block';
+  mark.style.left=(x+.5)/img.w*100+'%';mark.style.top=(y+.5)/img.h*100+'%';
+}
+
+function pixelsMode(){
+  head('Pixels &amp; addresses','Tap a row to compare that pixel with its neighbours.','<span class="c1">#</span><span class="c2">Row,Col</span><span class="n">R</span><span class="n">G</span><span class="n">B</span><span class="c6">Bright</span>');
+  let sel=-1;
+  const L=vlist($('#vl'),img.w*img.h,i=>{
+    const x=i%img.w,y=(i/img.w)|0,[r,g,b]=px(i);
+    return '<div class="row'+(i===sel?' on':'')+'" data-i="'+i+'" tabindex="0" role="button"><span class="c1">'+i+'</span><span class="c2">'+y+','+x+'</span><span class="n">'+r+'</span><span class="n">'+g+'</span><span class="n">'+b+'</span><span class="c6">'+lum(r,g,b)+'%</span><i class="sw" style="background:rgb('+r+','+g+','+b+')"></i></div>';
+  },i=>{
+    sel=i;L.redraw();setMark(i);
+    const x=i%img.w,y=(i/img.w)|0,[r,g,b]=px(i),l=lum(r,g,b);
+    let t='<b>Pixel #'+i+'</b> at row '+y+', column '+x+': R '+r+', G '+g+', B '+b+', brightness '+l+'%';
+    [['Right',1,0],['Left',-1,0],['Down',0,1],['Up',0,-1]].forEach(([n,dx,dy])=>{
+      const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=img.w||ny>=img.h)return;
+      const [r2,g2,b2]=px(ny*img.w+nx),d=lum(r2,g2,b2)-l;
+      t+='<br>'+n+' neighbour, 1 px away: brightness '+lum(r2,g2,b2)+'% ('+(d>=0?'+':'')+d+'), colour distance '+Math.round(Math.hypot(r-r2,g-g2,b-b2));
+    });
+    detail(t);
+  });
+  detail('Total pixels: <b>'+(img.w*img.h).toLocaleString()+'</b> ('+img.w+' wide, '+img.h+' high). Each pixel has three numbers from 0 to 255: red, green, blue.');
+}
+
+function binaryMode(){
+  head('Binary 0/1','Each colour number is stored as 8 bits. Tap a row to see how the bits add up.','<span class="c1">#</span><span>R, G, B bits</span>');
+  const brk=v=>{const p=[];for(let k=7;k>=0;k--)if((v>>k)&1)p.push(1<<k);return bin(v)+' = '+(p.join(' + ')||'0')+' = '+v};
+  const L=vlist($('#vl'),img.w*img.h,i=>{
+    const [r,g,b]=px(i);
+    return '<div class="row" data-i="'+i+'" tabindex="0" role="button"><span class="c1">'+i+'</span>'+[r,g,b].map(v=>'<span class="bits">'+bin(v)+'</span>').join('')+'</div>';
+  },i=>{
+    setMark(i);const [r,g,b]=px(i);
+    detail('<b>Pixel #'+i+'</b><br>R: '+brk(r)+'<br>G: '+brk(g)+'<br>B: '+brk(b));
+  });
+  detail('Bit weights from left to right: 128, 64, 32, 16, 8, 4, 2, 1. A 1 adds its weight, a 0 adds nothing. 11111111 is 255 (full brightness), 00000000 is 0 (off). Order in each row: R, G, B.');
+}
+
+const u32=(b,o)=>((b[o]<<24)|(b[o+1]<<16)|(b[o+2]<<8)|b[o+3])>>>0;
+function fileInfo(b){
+  let f='Unknown format',w=0,h=0,sig=0;
+  if(b[0]===0x89&&b[1]===0x50){f='PNG';w=u32(b,16);h=u32(b,20);sig=8}
+  else if(b[0]===0xFF&&b[1]===0xD8){
+    f='JPEG';sig=2;let i=2;
+    while(i+9<b.length&&b[i]===0xFF){
+      const m=b[i+1];
+      if(m>=0xC0&&m<=0xCF&&m!==0xC4&&m!==0xC8&&m!==0xCC){h=(b[i+5]<<8)|b[i+6];w=(b[i+7]<<8)|b[i+8];break}
+      i+=2+((b[i+2]<<8)|b[i+3]);
+    }
+  }
+  else if(b[0]===0x47&&b[1]===0x49&&b[2]===0x46){f='GIF';sig=6;w=b[6]|(b[7]<<8);h=b[8]|(b[9]<<8)}
+  else if(b[0]===0x52&&b[1]===0x49&&b[8]===0x57){f='WEBP';sig=12}
+  return{f,w,h,sig};
+}
+function hexMode(){
+  const b=img.bytes,info=fileInfo(b),len=Math.min(b.length,CAP),lines=Math.ceil(len/6);
+  head('File code','The real bytes of the file, 6 per line, in hexadecimal.','<span class="off">Offset</span><span>Bytes</span>');
+  vlist($('#vl'),lines,i=>{
+    const s=i*6;let hx='',as='';
+    for(let k=0;k<6;k++){
+      if(s+k<len){
+        const v=b[s+k],t=hex2(v);
+        hx+=(s+k<info.sig?'<b class="sg">'+t+'</b>':t)+' ';
+        as+=(v>=32&&v<127)?esc(String.fromCharCode(v)):'.';
+      }else hx+='   ';
+    }
+    return '<div class="row"><span class="off">'+s.toString(16).padStart(6,'0').toUpperCase()+'</span><span>'+hx+'</span><span class="asc">'+as+'</span></div>';
+  });
+  detail('<b>'+info.f+'</b>, '+b.length.toLocaleString()+' bytes'+(info.w?'. The header says '+info.w+' × '+info.h+' pixels.':'.')+'<br>The highlighted first bytes tell programs which format this is. Colours are not stored pixel by pixel here: the file is compressed, so EXPO decodes it first and shows pixels in the other views.'+(b.length>CAP?'<br>Showing the first 1.5 MB.':''));
+}
+
+function dataText(){
+  const k=Math.max(1,Math.ceil(Math.sqrt(img.w*img.h/4096)));
+  const w2=Math.max(1,Math.floor(img.w/k)),h2=Math.max(1,Math.floor(img.h/k)),rows=[];
+  for(let y=0;y<h2;y++){const r=[];for(let x=0;x<w2;x++){const [R,G,B]=px(y*k*img.w+x*k);r.push(hex2(R)+hex2(G)+hex2(B))}rows.push(r.join(' '))}
+  return{w2,h2,k,text:'EXPO image data\nwidth='+w2+' height='+h2+'\nFormat: one row of pixels per line, each pixel is a hex colour RRGGBB, left to right, top to bottom.\nTask: write code that draws this image from the data.\n\n'+rows.join('\n')};
+}
+function rebuildMode(){
+  stop();
+  main.innerHTML='<div class="hd"><h2>Rebuild from code</h2><p class="sub">Each line below paints one pixel, from the top row down.</p><div class="ctl"><label for="spd">Speed</label><input id="spd" type="range" min="1" max="10" value="5"><button class="sm" id="rep">Replay</button><button class="sm" id="prv">Prove it</button><button class="sm" id="cpy">Copy data</button></div><div id="detail" aria-live="polite"></div></div><div class="duo"><figure><figcaption>Original</figcaption><canvas id="ro" role="img" aria-label="Original photo"></canvas></figure><figure><figcaption>Rebuilt</figcaption><canvas id="rb2" role="img" aria-label="Photo being rebuilt from code"></canvas></figure><div id="live"></div></div><div class="vl" id="vl"></div>';
+  const w=img.w,h=img.h,total=w*h,cv=$('#rb2'),ro=$('#ro');
+  cv.width=w;cv.height=h;ro.width=w;ro.height=h;
+  ro.getContext('2d').putImageData(new ImageData(img.d,w,h),0,0);
+  const ctx=cv.getContext('2d',{willReadFrequently:true});
+  let t0=0,c0=0,rate=0;
+  const live=n=>{
+    const now=performance.now();
+    if(!t0){t0=now;c0=cur}else if(now-t0>400){rate=Math.round((cur-c0)/((now-t0)/1000));t0=now;c0=cur}
+    const i=Math.max(0,cur-1),x=i%w,y=(i/w)|0,[r,g,b]=px(i);
+    $('#live').innerHTML='Pixel #'+i+'<br>row '+y+', col '+x+'<br>R '+r+' G '+g+' B '+b+'<br>Done: '+Math.round(cur/total*100)+'%<br>Speed: '+(rate?rate.toLocaleString()+' px/s':n.toLocaleString()+' px per step')+'<br>Row '+(y+1)+' of '+h;
+  };
+  let out,cur,hl=-1;
+  const L=vlist($('#vl'),total,i=>{
+    const x=i%w,y=(i/w)|0,[r,g,b]=px(i);
+    return '<div class="row'+(i===hl?' on':'')+'"><span class="c1">'+i+'</span><span>PX x='+x+' y='+y+'</span><span>#'+hex2(r)+hex2(g)+hex2(b)+'</span><i class="sw" style="background:rgb('+r+','+g+','+b+')"></i></div>';
+  });
+  const fill=to=>{
+    for(let i=cur*4;i<to*4;i++)out.data[i]=img.d[i];
+    cur=to;ctx.putImageData(out,0,0);
+  };
+  const start=()=>{
+    stop();t0=0;rate=0;out=ctx.createImageData(w,h);cur=0;hl=-1;ctx.clearRect(0,0,w,h);L.redraw();
+    detail('Rebuilding '+total.toLocaleString()+' pixels…');
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches){fill(total);hl=total-1;L.redraw();L.scrollTo(hl);live(total);detail('Rebuilt all '+total.toLocaleString()+' pixels.');return}
+    const step=()=>{
+      const n=STEPS[(+$('#spd').value)-1];
+      fill(Math.min(total,cur+n));hl=cur-1;L.redraw();L.scrollTo(hl);live(n);
+      if(cur<total)raf=requestAnimationFrame(step);else{raf=0;detail('Rebuilt all '+total.toLocaleString()+' pixels. Tap Prove it to check them.')}
+    };
+    raf=requestAnimationFrame(step);
+  };
+  $('#rep').onclick=start;
+  $('#cpy').onclick=async()=>{
+    const d=dataText(),note=d.k===1?'all '+(d.w2*d.h2).toLocaleString()+' pixels':d.w2+' × '+d.h2+' pixels (every '+d.k+'th pixel of the original, so it fits in a chat)';
+    try{await navigator.clipboard.writeText(d.text);detail('<span class="good">Copied</span> '+note+'. Paste it into any AI and ask it to draw the image from the data.')}
+    catch(e){detail('Copy is blocked here. Select the text below and copy it by hand ('+note+').<br><textarea readonly rows="5" style="width:100%;margin-top:4px;font:10px ui-monospace,monospace;box-sizing:border-box">'+esc(d.text)+'</textarea>')}
+  };
+  $('#prv').onclick=()=>{
+    stop();if(cur<total){fill(total);hl=total-1;L.redraw();L.scrollTo(hl)}
+    const got=ctx.getImageData(0,0,w,h).data;let ok=0;
+    for(let i=0;i<total;i++){const o=i*4;if(got[o]===img.d[o]&&got[o+1]===img.d[o+1]&&got[o+2]===img.d[o+2]&&got[o+3]===img.d[o+3])ok++}
+    detail(ok===total?'<span class="good">All '+total.toLocaleString()+' pixels match.</span> The code rebuilds the photo exactly.':ok.toLocaleString()+' of '+total.toLocaleString()+' pixels match. '+(total-ok).toLocaleString()+' differ.');
+  };
+  start();
+}
+
+function run(m){
+  stop();
+  if(!img)return;
+  $('#side').hidden=m==='rebuild';
+  ({pixels:pixelsMode,binary:binaryMode,hex:hexMode,rebuild:rebuildMode})[m]();
+}
+
+async function loadBlob(blob,name){
+  stop();
+  let bm;
+  try{bm=await createImageBitmap(blob)}catch(e){
+    detail('Could not read this file as an image. Try a JPG or PNG.');
+    if(!$('#detail'))meta.textContent='Could not read this file as an image. Try a JPG or PNG.';
+    return;
+  }
+  const bytes=new Uint8Array(await blob.arrayBuffer());
+  const k=Math.min(1,640/Math.max(bm.width,bm.height));
+  const w=Math.max(1,Math.round(bm.width*k)),h=Math.max(1,Math.round(bm.height*k));
+  orig.width=w;orig.height=h;rb.width=w;rb.height=h;
+  const c=orig.getContext('2d',{willReadFrequently:true});
+  c.fillStyle='#fff';c.fillRect(0,0,w,h);c.drawImage(bm,0,0,w,h);
+  img={w,h,d:c.getImageData(0,0,w,h).data,bytes,ow:bm.width,oh:bm.height};
+  meta.textContent='';
+  const n=document.createElement('div');n.textContent=name;meta.appendChild(n);
+  const s=document.createElement('div');
+  s.textContent=w+' × '+h+' = '+(w*h).toLocaleString()+' pixels'+(k<1?' (scaled down from '+bm.width+' × '+bm.height+' to keep things fast)':'');
+  meta.appendChild(s);
+  mark.style.display='none';
+  if(mode)run(mode);else idle();
+}
+
+$('#plus').onclick=()=>$('#file').click();
+$('#file').onchange=e=>{const f=e.target.files[0];if(f)loadBlob(f,f.name);e.target.value=''};
+document.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{
+  mode=b.dataset.m;
+  document.querySelectorAll('.opt').forEach(o=>o.setAttribute('aria-selected',o===b?'true':'false'));
+  run(mode);
+});
+
+idle();
+const sc=document.createElement('canvas');sc.width=40;sc.height=30;
+const g=sc.getContext('2d'),gr=g.createLinearGradient(0,0,40,30);
+gr.addColorStop(0,'#1f6f8b');gr.addColorStop(.5,'#99d98c');gr.addColorStop(1,'#f4a259');
+g.fillStyle=gr;g.fillRect(0,0,40,30);
+g.fillStyle='#ffffff';g.beginPath();g.arc(28,10,6,0,7);g.fill();
+g.fillStyle='#16423c';g.fillRect(4,18,14,8);
+sc.toBlob(b=>loadBlob(b,'sample.png'));
+})();
+</script>
+</body>
+</html>
